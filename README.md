@@ -2,7 +2,7 @@
 
 ![Tech@Home](assets/logo.png)
 
-**Release candidate / Candidato a release:** `1.0.0-rc.1`
+**Release candidate / Candidato a release:** `1.0.0-rc.2`
 
 Vista Quiet Luxury para controlo de iluminação interior ou exterior. Descobre entidades finais através das labels nativas `Iluminação` e `Exterior`, elimina duplicados e agrupa por piso e divisão.
 
@@ -36,10 +36,10 @@ Guardar YAML e versão instalada. HACS oferece releases anteriores; numa instala
 
 ## Limitações conhecidas / Known limitations
 
-Browser/Playwright, matriz de dispositivos e instalação HACS real estão pendentes. A licença herdada não é OSI, pelo que a validação HACS oficial é um gate do proprietário.
+Matriz de dispositivos e instalação HACS real continuam pendentes.
 
 Related: [Home Card](https://github.com/techathome21/techathome-home-card), [classic Room Card](https://github.com/techathome21/techathome-room-card), Adaptive Room View and Covers View.
 
 ## Licença / License
 
-Ver [LICENSE](LICENSE).
+MIT — ver [LICENSE](LICENSE). SPDX-License-Identifier: `MIT`.
