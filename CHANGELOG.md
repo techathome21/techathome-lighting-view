@@ -4,7 +4,7 @@
 
 - Native light More Info on individual power-button hold; tap still turns off.
 - Interior/exterior discovery, switch and group controls, YAML and editor unchanged.
-- Owner authorized release preparation assuming functional acceptance; new Lighting View browser/device tests not independently executed. Eight synthetic helper assertions passed; CI/HACS pending.
+- Owner authorized release preparation assuming functional acceptance. Syntax, 7/7 unit tests and 26/26 isolated browser assertions passed before release; CI/HACS is required on the definitive tag. No version-specific physical-device evidence is claimed.
 
 ## 1.0.0 — 2026-12-15
 

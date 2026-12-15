@@ -4,4 +4,4 @@ PT: Toque prolongado (500 ms) no botão individual de uma luz abre More Info par
 
 EN: Long press on individual light power button opens native More Info. Tap turns off. Switch and collective controls unchanged.
 
-Release preparation authorized by owner on assumption of functional acceptance; actual new-version browser/device tests not independently executed. Require green CI/HACS before promotion. Rollback: v1.0.0.
+Release preparation was authorized by the owner on the assumption of functional acceptance. Syntax, unit regression and isolated Chrome gesture tests passed before promotion; CI/HACS is validated again on the definitive tag. No version-specific physical-device evidence is claimed. Rollback: v1.0.0.

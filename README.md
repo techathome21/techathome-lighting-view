@@ -2,7 +2,7 @@
 
 ![Tech@Home](assets/logo.png)
 
-**Target release / Release preparada:** `1.0.1`
+**Stable release / Release estável:** `1.0.1`
 
 Vista Quiet Luxury para controlo de iluminação interior ou exterior. Descobre entidades finais através das labels nativas `Iluminação` e `Exterior`, elimina duplicados e agrupa por piso e divisão.
 
