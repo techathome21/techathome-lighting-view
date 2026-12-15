@@ -2,11 +2,13 @@
 
 ![Tech@Home](assets/logo.png)
 
-**Stable release / Release estável:** `1.0.0`
+**Target release / Release preparada:** `1.0.1`
 
 Vista Quiet Luxury para controlo de iluminação interior ou exterior. Descobre entidades finais através das labels nativas `Iluminação` e `Exterior`, elimina duplicados e agrupa por piso e divisão.
 
 ## Funcionalidades / Features
+
+- Toque prolongado (500 ms) no botão individual de uma entidade `light` abre More Info nativo; toque simples desliga. / Long press on an individual light power button opens native More Info; tap turns off. Switch and group controls unchanged.
 
 - Âmbitos `interior` e `exterior`; controlos individual, divisão, piso e global.
 - Apenas entidades elegíveis e ligadas entram nos comandos coletivos.
