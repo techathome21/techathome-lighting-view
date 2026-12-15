@@ -1,8 +1,8 @@
-/* Tech@Home Lighting View v1.0.0-rc.2
+/* Tech@Home Lighting View v1.0.0
  * SPDX-License-Identifier: MIT
  */
 (() => {
-const VERSION='1.0.0-rc.2';
+const VERSION='1.0.0';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=v=>String(v??'').trim().toLowerCase();
 const cmp=(a,b)=>a.name.localeCompare(b.name,'pt')||a.id.localeCompare(b.id);
