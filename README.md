@@ -1,5 +1,7 @@
 # Tech@Home Lighting View
 
+![Tech@Home](assets/logo.png)
+
 **Release candidate / Candidato a release:** `1.0.0-rc.1`
 
 Vista Quiet Luxury para controlo de iluminação interior ou exterior. Descobre entidades finais através das labels nativas `Iluminação` e `Exterior`, elimina duplicados e agrupa por piso e divisão.
