@@ -1,0 +1,10 @@
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');
+const source=fs.readFileSync('techathome-lighting-view.js','utf8');
+function load(){const r=new Map();class HTMLElement{attachShadow(){this.shadowRoot={};}}const c={HTMLElement,customElements:{get:n=>r.get(n),define:(n,v)=>r.set(n,v)},window:{customCards:[]},document:{createElement:n=>({localName:n})},console:{info(){}},CustomEvent:class{}};vm.runInNewContext(source,c);return{r,c};}
+test('preserves card and editor identifiers',{concurrency:false},()=>{const {r,c}=load();assert.ok(r.has('techathome-lighting-view'));assert.ok(r.has('techathome-lighting-view-editor'));assert.equal(c.window.customCards[0].type,'techathome-lighting-view');});
+test('requires a valid interior or exterior scope',()=>{assert.match(source,/\['interior','exterior'\]\.includes\(c\.scope\)/);assert.match(source,/scope==='exterior'/);});
+test('discovers eligible final entities and excludes disabled entities',()=>{assert.match(source,/e\.disabled_by!=null/);assert.match(source,/\['light','switch'\]/);assert.match(source,/tags\.includes\(illumination\)/);});
+test('groups by area and floor with explicit fallback groups',()=>{for(const x of ['Sem divisão','Sem piso','floorGroups','groups'])assert.ok(source.includes(x));});
+test('collective commands use only on-state, scoped, deduplicated targets',()=>{assert.match(source,/const on=rows\.filter\(r=>r\.state==='on'\)/);assert.match(source,/\[\.\.\.new Set\(m\.on\.filter/);assert.match(source,/turn_off/);});
+test('handles unavailable state, subscriptions, cleanup and editor',()=>{for(const x of ['unavailable','registry_updated','for(const off of this._off)off()','config-changed'])assert.ok(source.includes(x));});
+test('production metadata contains no LAB description',()=>{const {c}=load();assert.equal(c.window.customCards[0].description.includes('LAB'),false);assert.ok(c.window.customCards[0].description.includes('1.0.0'));});

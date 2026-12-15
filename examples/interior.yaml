@@ -1,0 +1,4 @@
+type: custom:techathome-lighting-view
+scope: interior
+grid_options:
+  columns: full
