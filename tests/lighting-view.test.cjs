@@ -7,4 +7,4 @@ test('discovers eligible final entities and excludes disabled entities',()=>{ass
 test('groups by area and floor with explicit fallback groups',()=>{for(const x of ['Sem divisão','Sem piso','floorGroups','groups'])assert.ok(source.includes(x));});
 test('collective commands use only on-state, scoped, deduplicated targets',()=>{assert.match(source,/const on=rows\.filter\(r=>r\.state==='on'\)/);assert.match(source,/\[\.\.\.new Set\(m\.on\.filter/);assert.match(source,/turn_off/);});
 test('handles unavailable state, subscriptions, cleanup and editor',()=>{for(const x of ['unavailable','registry_updated','for(const off of this._off)off()','config-changed'])assert.ok(source.includes(x));});
-test('production metadata contains no LAB description',()=>{const {c}=load();assert.equal(c.window.customCards[0].description.includes('LAB'),false);assert.ok(c.window.customCards[0].description.includes('1.0.0-rc.1'));});
+test('production metadata contains no LAB description',()=>{const {c}=load();assert.equal(c.window.customCards[0].description.includes('LAB'),false);assert.ok(c.window.customCards[0].description.includes('1.0.0-rc.2'));});
