@@ -1,8 +1,8 @@
-/* Tech@Home Lighting View v1.0.0
+/* Tech@Home Lighting View v1.0.1
  * SPDX-License-Identifier: MIT
  */
 (() => {
-const VERSION='1.0.0';
+const VERSION='1.0.1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=v=>String(v??'').trim().toLowerCase();
 const cmp=(a,b)=>a.name.localeCompare(b.name,'pt')||a.id.localeCompare(b.id);
@@ -35,6 +35,14 @@ function targets(m,kind,id){
  return [...new Set(m.on.filter(r=>kind==='global'||kind==='entity'&&r.id===id||kind==='area'&&r.area===id||kind==='floor'&&r.floor===id).map(r=>r.id))];
 }
 const ico=i=>'<ha-icon icon="'+esc(i)+'"></ha-icon>';
+// Pointer gestures are scoped to light tiles; native keyboard activation is preserved.
+const HOLD_MS=500, HOLD_MOVE=10;
+function lightHoldTarget(e){
+  const b=e.target?.closest?.('button[data-light-id]');
+  return b&&!b.disabled?b:null;
+}
+function holdMoved(g,e){return Math.hypot(e.clientX-g.x,e.clientY-g.y)>HOLD_MOVE;}
+function holdMatches(g,e){return g&&g.pointerId===e.pointerId;}
 class LightingView extends HTMLElement{
  constructor(){super();this.attachShadow({mode:'open'});this._gen=0;this._req=0;this._off=[];this._busy=false;this._actions=[];}
  static getStubConfig(){return {scope:'interior'};}
@@ -42,7 +50,7 @@ class LightingView extends HTMLElement{
  setConfig(c){if(!['interior','exterior'].includes(c.scope))throw Error('scope: interior ou exterior');this._config={...c};this._render();}
  set hass(h){const changed=this._hass?.connection!==h.connection;this._hass=h;if(this.isConnected&&(changed||!this._reg&&!this._loading&&!this._error))this._connect();this._render();}
  connectedCallback(){if(this._hass)this._connect();this._render();}
- disconnectedCallback(){this._gen++;this._reg=null;this._loading=false;this._dirty=true;clearTimeout(this._timer);for(const off of this._off)off();this._off=[];}
+ disconnectedCallback(){this._clearLightHold();this._gen++;this._reg=null;this._loading=false;this._dirty=true;clearTimeout(this._timer);for(const off of this._off)off();this._off=[];}
  async _connect(){
   const gen=++this._gen;clearTimeout(this._timer);for(const off of this._off)off();this._off=[];this._reg=null;this._dirty=true;this._loading=true;this._error='';this._render();
   const h=this._hass;
@@ -61,6 +69,51 @@ class LightingView extends HTMLElement{
   }catch(e){if(gen!==this._gen||req!==this._req)return;this._reg=null;this._dirty=true;this._error='Não foi possível consultar os registos.';}
   this._loading=false;this._render();
  }
+  _clearLightHold(){
+    if(this._hold)clearTimeout(this._hold.timer);
+    this._hold=null;
+  }
+  _bindLightHold(){
+    const root=this.shadowRoot;
+    root.addEventListener('pointerdown',e=>{
+      if(!e.isPrimary||e.button!==0){if(this._hold){this._hold.cancelled=true;clearTimeout(this._hold.timer);}return;}
+      this._clearLightHold();
+      const b=lightHoldTarget(e);if(!b)return;
+      const g={pointerId:e.pointerId,id:b.dataset.lightId,x:e.clientX,y:e.clientY,button:b,cancelled:false,fired:false};
+      this._hold=g;
+      // Capture on the stable root child, not on a tile that can be replaced by a HA update.
+      try{root.querySelector('ha-card').setPointerCapture(e.pointerId);}catch(_){}
+      g.timer=setTimeout(()=>{
+        if(this._hold!==g||g.cancelled||!this.isConnected)return;
+        const current=[...root.querySelectorAll('button[data-light-id]')].find(x=>x.dataset.lightId===g.id&&!x.disabled);
+        if(!current){g.cancelled=true;return;}
+        g.fired=true;
+        this._more(g.id);
+      },HOLD_MS);
+    });
+    root.addEventListener('pointermove',e=>{
+      const g=this._hold;if(holdMatches(g,e)&&holdMoved(g,e)){g.cancelled=true;clearTimeout(g.timer);}
+    });
+    root.addEventListener('pointercancel',e=>{if(holdMatches(this._hold,e)){this._clearLightHold();}});
+    root.addEventListener('lostpointercapture',e=>{if(holdMatches(this._hold,e)){this._clearLightHold();}});
+    root.addEventListener('pointerup',e=>{
+      const g=this._hold;if(!holdMatches(g,e))return;
+      clearTimeout(g.timer);this._hold=null;
+      // Captured pointer clicks are retargeted to ha-card. Do not rely on native click for a light tap.
+      this._suppressLightClick={id:g.id,until:performance.now()+800};
+      if(!g.cancelled&&!g.fired&&!holdMoved(g,e))this._act({kind:'entity',id:g.id});
+    });
+    root.addEventListener('contextmenu',e=>{if(lightHoldTarget(e)||this._hold)e.preventDefault();});
+    root.addEventListener('keydown',e=>{
+      const b=lightHoldTarget(e);
+      if(b&&(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))){e.preventDefault();if(!e.repeat)this._more(b.dataset.lightId);}
+    });
+  }
+ _more(id){
+  if(this._busy||this._dirty||!this._reg||!this._config||!id.startsWith('light.'))return;
+  if(!model(this._reg,this._hass.states,this._config.scope).on.some(r=>r.id===id))return;
+  this.dispatchEvent(new CustomEvent('hass-more-info',{detail:{entityId:id},bubbles:true,composed:true}));
+ }
  async _act(action){
   if(action.kind==='retry'){this._connect();return;}
   if(this._busy||this._dirty||!this._reg||!this._config)return;
@@ -75,10 +128,11 @@ class LightingView extends HTMLElement{
  _render(){
   if(!this._config||!this.isConnected)return;
   if(!this.shadowRoot.querySelector('ha-card')){
-   this.shadowRoot.innerHTML='<style>:host{display:block;color:var(--primary-text-color,#eee)}ha-card{padding:22px 18px;border-radius:24px;background:var(--techathome-room-background,rgba(28,30,34,.43));backdrop-filter:blur(20px);border:1px solid rgba(160,160,160,.19)}header{text-align:center;margin-bottom:24px}header>ha-icon{--mdc-icon-size:30px;color:#ffca76}h1{font-size:21px;font-weight:450;letter-spacing:.09em;margin:10px 0;text-transform:uppercase}strong.count{display:block;font-size:36px;font-weight:350;color:#ffca76}small{opacity:.75;font-size:12px}button{font:inherit;color:inherit;min-height:44px;background:rgba(160,160,160,.07);border:1px solid rgba(160,160,160,.2);border-radius:12px;padding:8px 12px;cursor:pointer}button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:2px solid currentColor}.global{display:block;margin:16px auto 0;color:#ffca76}.heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}.heading h2,.heading h3{margin:0;overflow-wrap:anywhere;font-size:13px;font-weight:550;letter-spacing:.05em}.heading button{font-size:12px;flex-shrink:0}.floor{border-top:1px solid rgba(160,160,160,.2);padding:12px 0}.area{margin:10px 0 18px}.panel{border:1px solid rgba(160,160,160,.19);border-radius:14px;padding:4px 10px;background:rgba(160,160,160,.045)}.light{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(160,160,160,.12)}.light:last-child{border:0}.light>ha-icon{color:#ffca76;flex-shrink:0}.light>span{flex:1;min-width:0;overflow-wrap:anywhere}.light button{color:#ffca76;min-width:44px}.notice{text-align:center;padding:12px;line-height:1.5}.error{color:#ff9696}</style><ha-card><div id="body"></div></ha-card>';
-   this.shadowRoot.addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(b&&!b.disabled){const a=this._actions[Number(b.dataset.action)];if(a)this._act(a);}});
+   this.shadowRoot.innerHTML='<style>:host{display:block;color:var(--primary-text-color,#eee)}ha-card{padding:22px 18px;border-radius:24px;background:var(--techathome-room-background,rgba(28,30,34,.43));backdrop-filter:blur(20px);border:1px solid rgba(160,160,160,.19)}header{text-align:center;margin-bottom:24px}header>ha-icon{--mdc-icon-size:30px;color:#ffca76}h1{font-size:21px;font-weight:450;letter-spacing:.09em;margin:10px 0;text-transform:uppercase}strong.count{display:block;font-size:36px;font-weight:350;color:#ffca76}small{opacity:.75;font-size:12px}button{font:inherit;color:inherit;min-height:44px;background:rgba(160,160,160,.07);border:1px solid rgba(160,160,160,.2);border-radius:12px;padding:8px 12px;cursor:pointer}button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:2px solid currentColor}.global{display:block;margin:16px auto 0;color:#ffca76}.heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}.heading h2,.heading h3{margin:0;overflow-wrap:anywhere;font-size:13px;font-weight:550;letter-spacing:.05em}.heading button{font-size:12px;flex-shrink:0}.floor{border-top:1px solid rgba(160,160,160,.2);padding:12px 0}.area{margin:10px 0 18px}.panel{border:1px solid rgba(160,160,160,.19);border-radius:14px;padding:4px 10px;background:rgba(160,160,160,.045)}.light{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(160,160,160,.12)}.light:last-child{border:0}.light>ha-icon{color:#ffca76;flex-shrink:0}.light>span{flex:1;min-width:0;overflow-wrap:anywhere}.light button{color:#ffca76;min-width:44px}.notice{text-align:center;padding:12px;line-height:1.5}.error{color:#ff9696}button[data-light-id]{touch-action:pan-y;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}</style><ha-card><div id="body"></div></ha-card>';
+   this._bindLightHold();
+   this.shadowRoot.addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!b||b.disabled)return;const g=this._suppressLightClick;if(b.dataset.lightId&&e.detail!==0&&g?.id===b.dataset.lightId&&performance.now()<g.until)return;const a=this._actions[Number(b.dataset.action)];if(a)this._act(a);});
   }
-  const actions=[];const button=(kind,id,label,cls='',aria='')=>{const i=actions.push({kind,id})-1;return '<button type="button" class="'+cls+'" data-action="'+i+'" '+(aria?'aria-label="'+esc(aria)+'" ':'')+((kind!=='retry'&&(this._busy||this._dirty))?'disabled':'')+'>'+label+'</button>';};
+  const actions=[];const button=(kind,id,label,cls='',aria='')=>{const i=actions.push({kind,id})-1;return '<button type="button" class="'+cls+'" data-action="'+i+'" '+(kind==='entity'&&id.startsWith('light.')?'data-light-id="'+esc(id)+'" ':'')+(aria?'aria-label="'+esc(aria)+'" ':'')+((kind!=='retry'&&(this._busy||this._dirty))?'disabled':'')+'>'+label+'</button>';};
   const scope=this._config.scope;
   let html='<header>'+ico(scope==='interior'?'mdi:lightbulb-group-outline':'mdi:outdoor-lamp')+'<h1>'+esc(this._config.title||('Iluminação '+scope))+'</h1>';
   if(!this._reg||this._dirty){html+='</header><div class="notice">'+esc(this._error||'A atualizar iluminação…')+(this._error?'<br>'+button('retry',null,'Tentar novamente'):'')+'</div>';}
